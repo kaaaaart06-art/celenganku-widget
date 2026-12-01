@@ -15,7 +15,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.drawable.GradientDrawable
 import android.util.Base64
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -90,11 +89,14 @@ class CampWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int
     ) {
-        val views = RemoteViews(context.packageName, R.layout.widget_camp)
-        views.setTextViewText(R.id.btnRefresh, "…")
-        views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
-        views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
-        appWidgetManager.updateAppWidget(appWidgetId, views)
+        try {
+            val views = RemoteViews(context.packageName, R.layout.widget_camp)
+            views.setTextViewText(R.id.btnRefresh, "…")
+            views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
+            views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        } catch (_: Exception) {
+        }
     }
 
     private fun fetchAndRenderCamp(
@@ -192,9 +194,14 @@ class CampWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.tvEstimate, etaText)
                     views.setTextViewText(R.id.btnRefresh, "↻")
 
-                    views.setInt(R.id.widgetCard, "setBackgroundColor", cardColor)
-                    views.setInt(R.id.tvPct, "setBackgroundColor", badgeColor)
-                    views.setInt(R.id.btnRefresh, "setBackgroundColor", badgeColor)
+                    views.setInt(R.id.widgetCard, "setColorFilter", cardColor)
+                    views.setInt(R.id.widgetCard, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
+
+                    views.setInt(R.id.tvPct, "setColorFilter", badgeColor)
+                    views.setInt(R.id.tvPct, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
+
+                    views.setInt(R.id.btnRefresh, "setColorFilter", badgeColor)
+                    views.setInt(R.id.btnRefresh, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
 
                     if (bannerBitmap != null) {
                         views.setImageViewBitmap(R.id.ivGoalPhoto, bannerBitmap)
@@ -206,11 +213,14 @@ class CampWidgetProvider : AppWidgetProvider() {
                 }
             } catch (_: Exception) {
                 for (appWidgetId in appWidgetIds) {
-                    val views = RemoteViews(context.packageName, R.layout.widget_camp)
-                    views.setTextViewText(R.id.btnRefresh, "↻")
-                    views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
-                    views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    try {
+                        val views = RemoteViews(context.packageName, R.layout.widget_camp)
+                        views.setTextViewText(R.id.btnRefresh, "↻")
+                        views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
+                        views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
+                        appWidgetManager.updateAppWidget(appWidgetId, views)
+                    } catch (_: Exception) {
+                    }
                 }
             }
         }
@@ -264,7 +274,6 @@ class CampWidgetProvider : AppWidgetProvider() {
 
         val hsv = FloatArray(3)
         Color.RGBToHSV(avgR, avgG, avgB, hsv)
-        // Jaga saturasi dan kecerahan agar warna kartu tetap hidup & kontras dengan teks putih
         hsv[1] = max(0.32f, min(0.62f, hsv[1] * 1.15f))
         hsv[2] = max(0.56f, min(0.86f, hsv[2] * 1.05f))
         return Color.HSVToColor(hsv)
