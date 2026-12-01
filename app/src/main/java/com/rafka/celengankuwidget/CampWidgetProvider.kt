@@ -181,9 +181,7 @@ class CampWidgetProvider : AppWidgetProvider() {
                 }
 
                 val rawBitmap = decodeBase64ToBitmap(photoData)
-                val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(context, it, 18f) }
-                val cardColor = rawBitmap?.let { extractAdaptiveCardColor(it) } ?: Color.parseColor("#E98BB0")
-                val badgeColor = darkenColor(cardColor, 0.42f)
+                val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(it, 36f) }
 
                 for (appWidgetId in appWidgetIds) {
                     val views = RemoteViews(context.packageName, R.layout.widget_camp)
@@ -193,15 +191,6 @@ class CampWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.tvCreatedDate, createdDateText)
                     views.setTextViewText(R.id.tvEstimate, etaText)
                     views.setTextViewText(R.id.btnRefresh, "↻")
-
-                    views.setInt(R.id.widgetCard, "setColorFilter", cardColor)
-                    views.setInt(R.id.widgetCard, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
-
-                    views.setInt(R.id.tvPct, "setColorFilter", badgeColor)
-                    views.setInt(R.id.tvPct, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
-
-                    views.setInt(R.id.btnRefresh, "setColorFilter", badgeColor)
-                    views.setInt(R.id.btnRefresh, "setPorterDuffMode", PorterDuff.Mode.SRC_IN.ordinal)
 
                     if (bannerBitmap != null) {
                         views.setImageViewBitmap(R.id.ivGoalPhoto, bannerBitmap)
@@ -246,51 +235,9 @@ class CampWidgetProvider : AppWidgetProvider() {
         return "01 Des 2026"
     }
 
-    private fun extractAdaptiveCardColor(bitmap: Bitmap): Int {
-        val sampleW = 16
-        val sampleH = 16
-        val scaled = Bitmap.createScaledBitmap(bitmap, sampleW, sampleH, true)
-        var sumR = 0L
-        var sumG = 0L
-        var sumB = 0L
-        var count = 0
-
-        for (y in 0 until sampleH) {
-            for (x in 0 until sampleW) {
-                val p = scaled.getPixel(x, y)
-                if (Color.alpha(p) < 128) continue
-                sumR += Color.red(p)
-                sumG += Color.green(p)
-                sumB += Color.blue(p)
-                count++
-            }
-        }
-
-        if (count == 0) return Color.parseColor("#E98BB0")
-
-        val avgR = (sumR / count).toInt()
-        val avgG = (sumG / count).toInt()
-        val avgB = (sumB / count).toInt()
-
-        val hsv = FloatArray(3)
-        Color.RGBToHSV(avgR, avgG, avgB, hsv)
-        hsv[1] = max(0.32f, min(0.62f, hsv[1] * 1.15f))
-        hsv[2] = max(0.56f, min(0.86f, hsv[2] * 1.05f))
-        return Color.HSVToColor(hsv)
-    }
-
-    private fun darkenColor(color: Int, factor: Float): Int {
-        val r = max(0, (Color.red(color) * factor).toInt())
-        val g = max(0, (Color.green(color) * factor).toInt())
-        val b = max(0, (Color.blue(color) * factor).toInt())
-        return Color.rgb(r, g, b)
-    }
-
-    private fun getRoundedBannerBitmap(context: Context, source: Bitmap, radiusDp: Float): Bitmap {
-        val density = context.resources.displayMetrics.density
-        val radiusPx = radiusDp * density
-        val targetW = max(1, (320 * density).toInt())
-        val targetH = max(1, (136 * density).toInt())
+    private fun getRoundedBannerBitmap(source: Bitmap, radiusPx: Float): Bitmap {
+        val targetW = 480
+        val targetH = 204
         val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
 
         val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
