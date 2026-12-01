@@ -206,7 +206,11 @@ class WidgetGoalPickerActivity : Activity() {
                 saveSelectedGoalId(this@WidgetGoalPickerActivity, appWidgetId, opt.id)
 
                 val mgr = AppWidgetManager.getInstance(this@WidgetGoalPickerActivity)
-                CampWidgetProvider.renderSingleWidget(this@WidgetGoalPickerActivity, mgr, appWidgetId)
+                CampWidgetProvider().onUpdate(
+                    this@WidgetGoalPickerActivity,
+                    mgr,
+                    intArrayOf(appWidgetId)
+                )
 
                 val resultValue = Intent().apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
