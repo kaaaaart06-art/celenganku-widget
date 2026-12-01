@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Latar belakang kotak membulat ungu ke hitam -->
+    <path
+        android:pathData="M 22,6 L 86,6 A 16,16 0 0 1 102,22 L 102,86 A 16,16 0 0 1 86,102 L 22,102 A 16,16 0 0 1 6,86 L 6,22 A 16,16 0 0 1 22,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="88"
+                android:endY="94"
+                android:startX="20"
+                android:startY="14"
+                android:type="linear">
+                <item
+                    android:color="#3B1D6E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#190E2E"
+                    android:offset="0.55" />
+                <item
+                    android:color="#0A0712"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Kaki depan & belakang celengan -->
+    <path
+        android:fillColor="#9D7BFF"
+        android:pathData="M 33,69 L 33,79 A 4,4 0 0 0 41,79 L 41,70 Z" />
+    <path
+        android:fillColor="#7C5DFA"
+        android:pathData="M 65,69 L 65,79 A 4,4 0 0 0 73,79 L 73,70 Z" />
+
+    <!-- Telinga celengan membulat -->
+    <path
+        android:fillColor="#B79BFF"
+        android:pathData="M 37,43 L 32,30 A 4,4 0 0 1 39,27 L 46,41 Z" />
+
+    <!-- Badan celengan babi klasik (rounded silhouette) -->
+    <path
+        android:pathData="M 28,55 C 28,43 39,37 53,37 C 66,37 76,43 78,51 L 83,51 A 3.5,3.5 0 0 1 83,58 L 78,58 C 77,67 67,73 53,73 C 39,73 28,67 28,55 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="76"
+                android:endY="72"
+                android:startX="32"
+                android:startY="38"
+                android:type="linear">
+                <item
+                    android:color="#C4ACFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#7E57E2"
+                    android:offset="0.6" />
+                <item
+                    android:color="#3A216E"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Celah koin di atas -->
+    <path
+        android:fillColor="#120A22"
+        android:pathData="M 47,38 L 59,38 A 2,2 0 0 1 59,42 L 47,42 A 2,2 0 0 1 47,38 Z" />
+
+    <!-- Moncong celengan -->
+    <path
+        android:fillColor="#E2D4FF"
+        android:pathData="M 23,51 L 29,51 A 3,3 0 0 1 29,60 L 23,60 A 3,3 0 0 1 23,51 Z" />
+
+    <!-- Lubang hidung -->
+    <path
+        android:fillColor="#261347"
+        android:pathData="M 25.5,53.5 A 1.2,1.2 0 1 1 25.5,56 A 1.2,1.2 0 1 1 25.5,53.5 Z" />
+
+    <!-- Mata -->
+    <path
+        android:fillColor="#140929"
+        android:pathData="M 38,49 A 2.3,2.3 0 1 1 38,53.6 A 2.3,2.3 0 1 1 38,49 Z" />
+
+    <!-- Ekor keriting kecil di belakang -->
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M 78,50 C 83,46 86,50 82,53" />
+</vector>
