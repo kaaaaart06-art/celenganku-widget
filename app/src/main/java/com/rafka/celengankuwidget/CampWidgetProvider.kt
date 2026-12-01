@@ -8,12 +8,22 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.util.Base64
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.ceil
@@ -128,11 +138,11 @@ class CampWidgetProvider : AppWidgetProvider() {
                     }
                 }
 
-                val title = selectedGoalJson?.optString("nama", "Camp")?.ifBlank { "Camp" } ?: "Camp"
                 val target = max(1L, selectedGoalJson?.optLong("target", 1000000L) ?: 1000000L)
                 val plan = max(1L, selectedGoalJson?.optLong("nominalRencana", 10000L) ?: 10000L)
                 val freq = selectedGoalJson?.optString("frekuensi", "harian") ?: "harian"
                 val photoData = selectedGoalJson?.optString("photo", "") ?: ""
+                val createdDateText = extractCreatedDate(selectedGoalJson)
 
                 var collected = 0L
                 if (selectedGoalId != null) {
@@ -163,25 +173,31 @@ class CampWidgetProvider : AppWidgetProvider() {
                 val periodsLeft = if (remaining == 0L) 0L else ceil(remaining.toDouble() / plan.toDouble()).toLong()
                 val daysLeft = periodsLeft * freqDays
                 val etaText = if (remaining == 0L) {
-                    "Tercapai 🎉"
+                    "Tercapai"
                 } else {
                     "${formatNumber(daysLeft)} Hari Lagi"
                 }
 
-                val bitmap = decodeBase64ToBitmap(photoData)
+                val rawBitmap = decodeBase64ToBitmap(photoData)
+                val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(context, it, 18f) }
+                val cardColor = rawBitmap?.let { extractAdaptiveCardColor(it) } ?: Color.parseColor("#E98BB0")
+                val badgeColor = darkenColor(cardColor, 0.42f)
 
                 for (appWidgetId in appWidgetIds) {
                     val views = RemoteViews(context.packageName, R.layout.widget_camp)
-                    views.setTextViewText(R.id.tvGoalTitle, title)
                     views.setTextViewText(R.id.tvPct, "$pct%")
-                    views.setTextViewText(R.id.tvTarget, "Target: ${formatRp(target)}")
-                    views.setTextViewText(R.id.tvPlan, "${formatRp(plan)} $freqLabel • $etaText")
-                    views.setTextViewText(R.id.tvCollected, "Terkumpul: ${formatRp(collected)}")
-                    views.setTextViewText(R.id.tvRemaining, "Kekurangan: ${formatRp(remaining)}")
+                    views.setTextViewText(R.id.tvTarget, formatRp(target))
+                    views.setTextViewText(R.id.tvPlan, "${formatRp(plan)} $freqLabel")
+                    views.setTextViewText(R.id.tvCreatedDate, createdDateText)
+                    views.setTextViewText(R.id.tvEstimate, etaText)
                     views.setTextViewText(R.id.btnRefresh, "↻")
 
-                    if (bitmap != null) {
-                        views.setImageViewBitmap(R.id.ivGoalPhoto, bitmap)
+                    views.setInt(R.id.widgetCard, "setBackgroundColor", cardColor)
+                    views.setInt(R.id.tvPct, "setBackgroundColor", badgeColor)
+                    views.setInt(R.id.btnRefresh, "setBackgroundColor", badgeColor)
+
+                    if (bannerBitmap != null) {
+                        views.setImageViewBitmap(R.id.ivGoalPhoto, bannerBitmap)
                     }
 
                     views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
@@ -198,6 +214,86 @@ class CampWidgetProvider : AppWidgetProvider() {
                 }
             }
         }
+    }
+
+    private fun extractCreatedDate(goalJson: JSONObject?): String {
+        if (goalJson == null) return "01 Des 2026"
+        val candidateKeys = listOf("tanggalDibuat", "createdAt", "tanggal", "dibuatPada", "date")
+        for (k in candidateKeys) {
+            if (goalJson.has(k) && !goalJson.isNull(k)) {
+                val rawVal = goalJson.opt(k)
+                if (rawVal is Number) {
+                    val millis = rawVal.toLong()
+                    if (millis > 0L) {
+                        val sdf = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
+                        return sdf.format(Date(millis))
+                    }
+                } else if (rawVal is String && rawVal.isNotBlank()) {
+                    return rawVal
+                }
+            }
+        }
+        return "01 Des 2026"
+    }
+
+    private fun extractAdaptiveCardColor(bitmap: Bitmap): Int {
+        val sampleW = 16
+        val sampleH = 16
+        val scaled = Bitmap.createScaledBitmap(bitmap, sampleW, sampleH, true)
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var count = 0
+
+        for (y in 0 until sampleH) {
+            for (x in 0 until sampleW) {
+                val p = scaled.getPixel(x, y)
+                if (Color.alpha(p) < 128) continue
+                sumR += Color.red(p)
+                sumG += Color.green(p)
+                sumB += Color.blue(p)
+                count++
+            }
+        }
+
+        if (count == 0) return Color.parseColor("#E98BB0")
+
+        val avgR = (sumR / count).toInt()
+        val avgG = (sumG / count).toInt()
+        val avgB = (sumB / count).toInt()
+
+        val hsv = FloatArray(3)
+        Color.RGBToHSV(avgR, avgG, avgB, hsv)
+        // Jaga saturasi dan kecerahan agar warna kartu tetap hidup & kontras dengan teks putih
+        hsv[1] = max(0.32f, min(0.62f, hsv[1] * 1.15f))
+        hsv[2] = max(0.56f, min(0.86f, hsv[2] * 1.05f))
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun darkenColor(color: Int, factor: Float): Int {
+        val r = max(0, (Color.red(color) * factor).toInt())
+        val g = max(0, (Color.green(color) * factor).toInt())
+        val b = max(0, (Color.blue(color) * factor).toInt())
+        return Color.rgb(r, g, b)
+    }
+
+    private fun getRoundedBannerBitmap(context: Context, source: Bitmap, radiusDp: Float): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val radiusPx = radiusDp * density
+        val targetW = max(1, (320 * density).toInt())
+        val targetH = max(1, (136 * density).toInt())
+        val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+
+        val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rect = Rect(0, 0, targetW, targetH)
+        val rectF = RectF(rect)
+
+        canvas.drawRoundRect(rectF, radiusPx, radiusPx, paint)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(scaled, rect, rect, paint)
+        return output
     }
 
     private fun httpGetJson(urlString: String): String? {
