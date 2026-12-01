@@ -35,6 +35,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.rafka.celengankuwidget.ACTION_REFRESH_CAMP" />
+                <action android:name="com.rafka.celengankuwidget.ACTION_SWITCH_GOAL" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
