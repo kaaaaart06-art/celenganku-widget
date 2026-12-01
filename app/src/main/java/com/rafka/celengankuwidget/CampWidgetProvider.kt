@@ -35,16 +35,58 @@ class CampWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH_CAMP = "com.rafka.celengankuwidget.ACTION_REFRESH_CAMP"
+        const val ACTION_SWITCH_GOAL = "com.rafka.celengankuwidget.ACTION_SWITCH_GOAL"
+        private const val EXTRA_TARGET_WIDGET_ID = "extra_target_widget_id"
+        private const val PREFS_NAME = "celenganku_widget_prefs"
+        private const val KEY_PREFIX_GOAL_ID = "widget_goal_id_"
         private const val DB_BASE_URL =
             "https://piggy-bank-together-default-rtdb.asia-southeast1.firebasedatabase.app"
 
-        fun renderSingleWidget(
-            context: Context,
-            appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
-        ) {
-            updateWidgetLoading(context, appWidgetManager, appWidgetId)
-            fetchAndRenderCamp(context, appWidgetManager, intArrayOf(appWidgetId))
+        private fun saveSelectedGoalId(context: Context, appWidgetId: Int, goalId: String) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString("$KEY_PREFIX_GOAL_ID$appWidgetId", goalId)
+                .apply()
+        }
+
+        private fun getSelectedGoalId(context: Context, appWidgetId: Int): String? {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString("$KEY_PREFIX_GOAL_ID$appWidgetId", null)
+        }
+
+        private fun buildRefreshPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, CampWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH_CAMP
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                101,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun buildSwitchGoalPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
+            val intent = Intent(context, CampWidgetProvider::class.java).apply {
+                action = ACTION_SWITCH_GOAL
+                putExtra(EXTRA_TARGET_WIDGET_ID, appWidgetId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                2000 + appWidgetId,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        private fun buildOpenAppPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java)
+            return PendingIntent.getActivity(
+                context,
+                102,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
 
         private fun updateWidgetLoading(
@@ -60,6 +102,10 @@ class CampWidgetProvider : AppWidgetProvider() {
                     createBannerGradientBitmap("banner-default", null)
                 )
                 views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
+                views.setOnClickPendingIntent(
+                    R.id.btnSwitchGoal,
+                    buildSwitchGoalPendingIntent(context, appWidgetId)
+                )
                 views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             } catch (_: Exception) {
@@ -69,7 +115,8 @@ class CampWidgetProvider : AppWidgetProvider() {
         private fun fetchAndRenderCamp(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetIds: IntArray
+            appWidgetIds: IntArray,
+            cycleWidgetId: Int? = null
         ) {
             thread {
                 try {
@@ -95,8 +142,28 @@ class CampWidgetProvider : AppWidgetProvider() {
                         JSONObject()
                     }
 
+                    val goalIds = ArrayList<String>()
+                    val allKeys = goalsObj.keys()
+                    while (allKeys.hasNext()) {
+                        val k = allKeys.next()
+                        if (goalsObj.optJSONObject(k) != null) {
+                            goalIds.add(k)
+                        }
+                    }
+
+                    if (cycleWidgetId != null && goalIds.isNotEmpty()) {
+                        val currentId = getSelectedGoalId(context, cycleWidgetId)
+                        val currentIndex = goalIds.indexOf(currentId)
+                        val nextIndex = if (currentIndex >= 0) {
+                            (currentIndex + 1) % goalIds.size
+                        } else {
+                            0
+                        }
+                        saveSelectedGoalId(context, cycleWidgetId, goalIds[nextIndex])
+                    }
+
                     for (appWidgetId in appWidgetIds) {
-                        val preferredGoalId = WidgetGoalPickerActivity.getSelectedGoalId(context, appWidgetId)
+                        val preferredGoalId = getSelectedGoalId(context, appWidgetId)
                         var selectedGoalId: String? = null
                         var selectedGoalJson: JSONObject? = null
 
@@ -120,6 +187,9 @@ class CampWidgetProvider : AppWidgetProvider() {
                                     selectedGoalJson = item
                                     break
                                 }
+                            }
+                            if (selectedGoalId != null) {
+                                saveSelectedGoalId(context, appWidgetId, selectedGoalId)
                             }
                         }
 
@@ -174,6 +244,7 @@ class CampWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.tvCreatedDate, createdDateText)
                         views.setTextViewText(R.id.tvEstimate, etaText)
                         views.setTextViewText(R.id.btnRefresh, "↻")
+                        views.setTextViewText(R.id.btnSwitchGoal, "⇄")
 
                         views.setImageViewBitmap(R.id.ivCardGradient, gradientCardBitmap)
                         if (bannerBitmap != null) {
@@ -181,6 +252,10 @@ class CampWidgetProvider : AppWidgetProvider() {
                         }
 
                         views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
+                        views.setOnClickPendingIntent(
+                            R.id.btnSwitchGoal,
+                            buildSwitchGoalPendingIntent(context, appWidgetId)
+                        )
                         views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
                         appWidgetManager.updateAppWidget(appWidgetId, views)
                     }
@@ -189,7 +264,12 @@ class CampWidgetProvider : AppWidgetProvider() {
                         try {
                             val views = RemoteViews(context.packageName, R.layout.widget_camp)
                             views.setTextViewText(R.id.btnRefresh, "↻")
+                            views.setTextViewText(R.id.btnSwitchGoal, "⇄")
                             views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
+                            views.setOnClickPendingIntent(
+                                R.id.btnSwitchGoal,
+                                buildSwitchGoalPendingIntent(context, appWidgetId)
+                            )
                             views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
                             appWidgetManager.updateAppWidget(appWidgetId, views)
                         } catch (_: Exception) {
@@ -197,28 +277,6 @@ class CampWidgetProvider : AppWidgetProvider() {
                     }
                 }
             }
-        }
-
-        private fun buildRefreshPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, CampWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH_CAMP
-            }
-            return PendingIntent.getBroadcast(
-                context,
-                101,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-
-        private fun buildOpenAppPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java)
-            return PendingIntent.getActivity(
-                context,
-                102,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
         }
 
         private fun extractCreatedDate(goalJson: JSONObject?): String {
@@ -400,14 +458,26 @@ class CampWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH_CAMP) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, CampWidgetProvider::class.java))
-            if (ids.isNotEmpty()) {
-                for (id in ids) {
-                    updateWidgetLoading(context, mgr, id)
+        val mgr = AppWidgetManager.getInstance(context)
+        when (intent.action) {
+            ACTION_REFRESH_CAMP -> {
+                val ids = mgr.getAppWidgetIds(ComponentName(context, CampWidgetProvider::class.java))
+                if (ids.isNotEmpty()) {
+                    for (id in ids) {
+                        updateWidgetLoading(context, mgr, id)
+                    }
+                    fetchAndRenderCamp(context, mgr, ids)
                 }
-                fetchAndRenderCamp(context, mgr, ids)
+            }
+            ACTION_SWITCH_GOAL -> {
+                val targetId = intent.getIntExtra(
+                    EXTRA_TARGET_WIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID
+                )
+                if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    updateWidgetLoading(context, mgr, targetId)
+                    fetchAndRenderCamp(context, mgr, intArrayOf(targetId), cycleWidgetId = targetId)
+                }
             }
         }
     }
