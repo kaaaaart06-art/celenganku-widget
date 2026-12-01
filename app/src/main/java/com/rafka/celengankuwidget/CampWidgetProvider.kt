@@ -194,7 +194,7 @@ class CampWidgetProvider : AppWidgetProvider() {
                 }
 
                 val rawBitmap = decodeBase64ToBitmap(photoData)
-                val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(it, 36f) }
+                val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(it, 42f) }
                 val gradientCardBitmap = createBannerGradientBitmap(activeBanner, rawBitmap)
 
                 for (appWidgetId in appWidgetIds) {
@@ -252,7 +252,7 @@ class CampWidgetProvider : AppWidgetProvider() {
 
     private fun createBannerGradientBitmap(bannerId: String, fallbackBitmap: Bitmap?): Bitmap {
         val w = 480
-        val h = 520
+        val h = 380
         val radiusPx = 48f
 
         val colors: IntArray = when (bannerId) {
@@ -338,7 +338,7 @@ class CampWidgetProvider : AppWidgetProvider() {
 
     private fun getRoundedBannerBitmap(source: Bitmap, radiusPx: Float): Bitmap {
         val targetW = 480
-        val targetH = 270
+        val targetH = 240
         val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
 
         val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
