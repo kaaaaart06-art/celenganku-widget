@@ -10,11 +10,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.util.Base64
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -92,6 +94,10 @@ class CampWidgetProvider : AppWidgetProvider() {
         try {
             val views = RemoteViews(context.packageName, R.layout.widget_camp)
             views.setTextViewText(R.id.btnRefresh, "…")
+            views.setImageViewBitmap(
+                R.id.ivCardGradient,
+                createBannerGradientBitmap("banner-default", null)
+            )
             views.setOnClickPendingIntent(R.id.btnRefresh, buildRefreshPendingIntent(context))
             views.setOnClickPendingIntent(R.id.widgetRoot, buildOpenAppPendingIntent(context))
             appWidgetManager.updateAppWidget(appWidgetId, views)
@@ -108,6 +114,13 @@ class CampWidgetProvider : AppWidgetProvider() {
             try {
                 val goalsJsonStr = httpGetJson("$DB_BASE_URL/tabungan_solo/goals.json")
                 val txJsonStr = httpGetJson("$DB_BASE_URL/tabungan_solo/transaksi.json")
+                val activeBannerRaw = httpGetJson("$DB_BASE_URL/tabungan_bersama/cosmetics/activeBanner.json")
+
+                val activeBanner = activeBannerRaw
+                    ?.trim()
+                    ?.removeSurrounding("\"")
+                    ?.takeIf { it.isNotBlank() && it != "null" }
+                    ?: "banner-default"
 
                 val goalsObj = if (!goalsJsonStr.isNullOrBlank() && goalsJsonStr != "null") {
                     JSONObject(goalsJsonStr)
@@ -182,6 +195,7 @@ class CampWidgetProvider : AppWidgetProvider() {
 
                 val rawBitmap = decodeBase64ToBitmap(photoData)
                 val bannerBitmap = rawBitmap?.let { getRoundedBannerBitmap(it, 36f) }
+                val gradientCardBitmap = createBannerGradientBitmap(activeBanner, rawBitmap)
 
                 for (appWidgetId in appWidgetIds) {
                     val views = RemoteViews(context.packageName, R.layout.widget_camp)
@@ -192,6 +206,7 @@ class CampWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.tvEstimate, etaText)
                     views.setTextViewText(R.id.btnRefresh, "↻")
 
+                    views.setImageViewBitmap(R.id.ivCardGradient, gradientCardBitmap)
                     if (bannerBitmap != null) {
                         views.setImageViewBitmap(R.id.ivGoalPhoto, bannerBitmap)
                     }
@@ -235,9 +250,95 @@ class CampWidgetProvider : AppWidgetProvider() {
         return "01 Des 2026"
     }
 
+    private fun createBannerGradientBitmap(bannerId: String, fallbackBitmap: Bitmap?): Bitmap {
+        val w = 480
+        val h = 520
+        val radiusPx = 48f
+
+        val colors: IntArray = when (bannerId) {
+            "banner-sakura" -> intArrayOf(
+                Color.parseColor("#FBCFE8"),
+                Color.parseColor("#EC4899")
+            )
+            "banner-ninja" -> intArrayOf(
+                Color.parseColor("#0F172A"),
+                Color.parseColor("#334155")
+            )
+            "banner-galaxy" -> intArrayOf(
+                Color.parseColor("#4F46E5"),
+                Color.parseColor("#C026D3")
+            )
+            "banner-emperor" -> intArrayOf(
+                Color.parseColor("#18181B"),
+                Color.parseColor("#701A75"),
+                Color.parseColor("#B91C1C"),
+                Color.parseColor("#1E3A8A")
+            )
+            "banner-default" -> intArrayOf(
+                Color.parseColor("#2E2554"),
+                Color.parseColor("#1B1536")
+            )
+            else -> {
+                val (c1, c2) = fallbackBitmap?.let { extractFallbackColors(it) }
+                    ?: (Color.parseColor("#4F46E5") to Color.parseColor("#C026D3"))
+                intArrayOf(c1, c2)
+            }
+        }
+
+        val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
+
+        val clipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        canvas.drawRoundRect(rect, radiusPx, radiusPx, clipPaint)
+
+        val gradPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            shader = LinearGradient(
+                0f, 0f, w.toFloat(), h.toFloat(),
+                colors,
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(rect, gradPaint)
+        return output
+    }
+
+    private fun extractFallbackColors(bitmap: Bitmap): Pair<Int, Int> {
+        val sampleW = 12
+        val sampleH = 12
+        val scaled = Bitmap.createScaledBitmap(bitmap, sampleW, sampleH, true)
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var count = 0
+
+        for (y in 0 until sampleH) {
+            for (x in 0 until sampleW) {
+                val p = scaled.getPixel(x, y)
+                if (Color.alpha(p) < 128) continue
+                sumR += Color.red(p)
+                sumG += Color.green(p)
+                sumB += Color.blue(p)
+                count++
+            }
+        }
+
+        if (count == 0) {
+            return Color.parseColor("#4F46E5") to Color.parseColor("#C026D3")
+        }
+
+        val hsv = FloatArray(3)
+        Color.RGBToHSV((sumR / count).toInt(), (sumG / count).toInt(), (sumB / count).toInt(), hsv)
+        val c1 = Color.HSVToColor(floatArrayOf(hsv[0], max(0.45f, min(0.8f, hsv[1])), max(0.45f, min(0.85f, hsv[2]))))
+        val c2 = Color.HSVToColor(floatArrayOf((hsv[0] + 35f) % 360f, max(0.45f, min(0.85f, hsv[1])), max(0.35f, min(0.75f, hsv[2]))))
+        return c1 to c2
+    }
+
     private fun getRoundedBannerBitmap(source: Bitmap, radiusPx: Float): Bitmap {
         val targetW = 480
-        val targetH = 204
+        val targetH = 270
         val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
 
         val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
